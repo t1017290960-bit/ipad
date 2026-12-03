@@ -45,6 +45,7 @@ nav .cart.active{background:#fff;color:#273f7b;box-shadow:0 2px 8px #263a5f1a}
 .car-cell.available:hover{background:#edf2fc;border-color:#d0def2}
 .car-cell.partial{background:#edf7fb;color:#276581}
 .car-cell.full{background:#fff1ef;color:#9d4940;font-weight:750}
+.car-cell.closed{opacity:.78}
 .car-cell.available:before,.car-cell.partial:before,.car-cell.full:before{display:block;font-size:15px;line-height:1.15;margin-bottom:3px}
 .car-cell.available:before{content:"＋";font-size:17px;color:#758ba8}
 .car-cell.partial:before{content:"◐";color:#5b9db9}
@@ -70,24 +71,25 @@ footer{padding:10px 2px;border-top:1px solid #e1e7f0}
 @media print{nav,.datebar,#prevWeek,#nextWeek,#adminMultiToggle,#multiSelectTeacher,#adminMultiManage,#cutoffNotice,.status-legend,footer{display:none!important}.wrap{max-width:100%;padding:0}.panel{box-shadow:none;border:0;padding:0!important}}
 @media(max-width:640px){.wrap{padding:12px 10px 30px}.hero{padding:23px 20px;border-radius:18px}.hero h1{font-size:1.65rem}.panel:not(#adminView){padding:17px}.day{min-width:87px}.schedule-table{min-width:720px}.schedule-table th,.schedule-table td{padding:6px 5px}.schedule-table th:first-child,.schedule-table td:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:3px 0 6px #263b5610}.schedule-table th:first-child{z-index:2;background:#f4f6fa}.schedule-table .fixedrow td:first-child{background:#f6f7f9}.car-cell{min-height:55px}.scroll-hint{width:100%;margin-left:0}.modal-card{padding:18px}}
 </style></head><body><main class="wrap">
-<header class="hero"><div><p class="hero-eyebrow">2026–27 學年 · 資源預約</p><h1 class="mt-2 font-bold">iPad 借用申請</h1><p class="hero-description text-sm">老師毋須登入；選擇日期及時段，輸入教師代號即可提交預約。提交後請記下 4 位數取消碼以備日後取消。</p></div></header>
+<header class="hero"><div><p class="hero-eyebrow">2026–27 學年 · 資源預約</p><h1 class="mt-2 font-bold">iPad 借用申請</h1><p class="hero-description text-sm">老師毋須登入；選擇日期及時段，輸入教師代號即可提交預約（借用日前一晚 20:00 截止預約及取消）。</p></div></header>
 <nav class="mt-3 flex flex-wrap gap-2"><button id="appTab" class="cart active" type="button">👩‍🏫 老師申請</button><button id="adminTab" class="cart" type="button">🛠️ 管理員登入</button></nav>
 <div id="connectionStatus" class="notice mt-2" aria-live="polite" hidden>正在載入可借用時段…</div>
 <div id="globalBookingAlert" class="notice ok mt-3" aria-live="polite" hidden></div>
+<datalist id="teacherCodes"></datalist>
 
 <div id="applicantView">
-<section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold text-lg"><span class="step-number">01</span>選擇借用日期</h2><p class="muted text-sm">查看每部車各節的已借及剩餘數量（開放預約今日起計 60 日內時段）</p></div><div class="flex items-center gap-2"><button id="prevWeek" class="cart" type="button" aria-label="上一週">‹</button><input id="dateInput" class="field" style="width:auto" type="date" aria-label="選擇日期"><button id="nextWeek" class="cart" type="button" aria-label="下一週">›</button></div></div><div id="datebar" class="datebar mt-2"></div></section>
+<section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold text-lg"><span class="step-number">01</span>選擇借用日期</h2><p class="muted text-sm">查看每部車各節的已借及剩餘數量（須於借用日前一晚 20:00 前預約）</p></div><div class="flex items-center gap-2"><button id="prevWeek" class="cart" type="button" aria-label="上一週">‹</button><input id="dateInput" class="field" style="width:auto" type="date" aria-label="選擇日期"><button id="nextWeek" class="cart" type="button" aria-label="下一週">›</button></div></div><div id="datebar" class="datebar mt-2"></div></section>
 
-<section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap justify-between gap-2 items-end"><div><h2 class="font-bold text-lg"><span class="step-number">02</span>選擇車輛及時段</h2></div><div class="flex flex-wrap items-center gap-2"><button id="adminMultiToggle" class="cart" type="button">☑️ 多選預約格</button><span id="slotCount" class="tag">已選 0 節</span><input id="multiSelectTeacher" class="field" style="width:auto;min-width:150px" type="text" maxlength="20" placeholder="篩選教師代號" autocomplete="off" hidden aria-label="篩選自己的教師代號"><button id="adminMultiManage" class="primary" type="button" hidden>開啟所選時段</button></div></div><div id="sheetHeading" class="schedule-heading mt-3"></div><div id="cutoffNotice" class="notice mt-2" aria-live="polite"></div><div class="status-legend" aria-label="時段狀態說明"><span><i class="legend-free" aria-hidden="true"></i>可申請</span><span><i class="legend-partial" aria-hidden="true"></i>部分已借出</span><span><i class="legend-full" aria-hidden="true"></i>已滿額</span><span><i class="legend-selected" aria-hidden="true"></i>已選取</span><span class="scroll-hint">手機可左右滑動查看四部車 →</span></div><div class="tablewrap mt-0"><table class="schedule-table all-carts"><thead><tr><th style="width:86px">節次</th><th style="width:120px">時間</th><th>一號車</th><th>二號車</th><th>三號車</th><th>四號車</th></tr></thead><tbody id="slotRows"></tbody></table></div></section>
+<section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap justify-between gap-2 items-end"><div><h2 class="font-bold text-lg"><span class="step-number">02</span>選擇車輛及時段</h2></div><div class="flex flex-wrap items-center gap-2"><button id="adminMultiToggle" class="cart" type="button">☑️ 多選預約格</button><span id="slotCount" class="tag">已選 0 節</span><input id="multiSelectTeacher" class="field" style="width:auto;min-width:150px" type="text" list="teacherCodes" maxlength="10" placeholder="篩選教師代號" autocomplete="off" hidden aria-label="篩選自己的教師代號"><button id="adminMultiManage" class="primary" type="button" hidden>開啟所選時段</button></div></div><div id="sheetHeading" class="schedule-heading mt-3"></div><div id="cutoffNotice" class="notice mt-2" aria-live="polite"></div><div class="status-legend" aria-label="時段狀態說明"><span><i class="legend-free" aria-hidden="true"></i>可申請</span><span><i class="legend-partial" aria-hidden="true"></i>部分已借出</span><span><i class="legend-full" aria-hidden="true"></i>已滿額</span><span><i class="legend-selected" aria-hidden="true"></i>已選取</span><span class="scroll-hint">手機可左右滑動查看四部車 →</span></div><div class="tablewrap mt-0"><table class="schedule-table all-carts"><thead><tr><th style="width:86px">節次</th><th style="width:120px">時間</th><th>一號車</th><th>二號車</th><th>三號車</th><th>四號車</th></tr></thead><tbody id="slotRows"></tbody></table></div></section>
 </div>
 
 <section id="adminView" class="panel mt-4 p-4 sm:p-5" hidden><h2 class="font-bold text-lg">管理員後台</h2><p class="muted mt-1 text-sm">管理員可編輯、修改及刪除所有申請與時段紀錄；變更會以目前管理員帳戶權限儲存。</p><form id="loginForm" class="mt-4 grid gap-3 sm:grid-cols-3"><input id="authCollection" type="hidden" value="supabase"><label class="text-sm font-semibold">電郵<input id="adminEmail" class="field mt-1" type="email" autocomplete="username" required></label><label class="text-sm font-semibold">密碼<input id="adminPassword" class="field mt-1" type="password" autocomplete="current-password" required></label><div class="sm:col-span-3 flex flex-wrap items-center gap-3"><button id="loginBtn" class="primary" type="submit">管理員登入</button><button id="logoutBtn" class="cart" type="button" hidden>登出</button><button id="refreshAdminBtn" class="cart" type="button" hidden>🔄 更新資料</button><button id="exportExcelBtn" class="cart" type="button" hidden>匯出本日 Excel</button><button id="exportPdfBtn" class="cart" type="button" hidden>列印／另存 PDF</button><span id="adminMessage" class="text-sm" aria-live="polite"></span></div></form><div id="adminRecords" class="mt-4 grid gap-3" hidden></div><section id="adminAllSlots" class="mt-5 rounded-xl border border-slate-200 p-4" hidden><h3 class="font-bold">全部時段紀錄</h3><p class="muted mt-1 text-sm">包含已確認、取消及未連結申請的時段；可逐筆編輯或刪除。</p><div id="adminSlotList" class="mt-3 grid gap-2"></div></section></section>
 
-<div id="slotBookingModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="slotModalTitle"><form id="slotBookingForm" class="modal-card"><div class="flex items-start justify-between gap-3"><div><h2 id="slotModalTitle" class="text-lg font-bold">時段申請與管理</h2><p id="slotModalMeta" class="muted mt-1 text-sm"></p></div><button id="closeSlotModal" class="cart" type="button" aria-label="關閉">✕</button></div><div id="slotModalRecords" class="booking-list mt-3"></div><div id="slotModalNotice" class="notice mt-3" aria-live="polite" hidden></div><div id="slotBookingFields" class="mt-4 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">教師代號 <span class="text-red-600">*</span><input id="slotApplicant" class="field mt-1" type="text" maxlength="20" placeholder="輸入校內教師代號" autocomplete="off" required></label><label id="batchNeedITMasterWrap" class="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm font-semibold" hidden><input id="batchNeedITMaster" type="checkbox" class="h-4 w-4"><span>需要 IT 同事幫手推 iPad 車</span></label><label class="text-sm font-semibold">借用地點 <span class="text-red-600">*</span><input id="slotLocation" class="field mt-1" maxlength="50" placeholder="例如：課室／樓層" required></label><label class="text-sm font-semibold">借用數量 <span class="text-red-600">*</span><input id="slotQuantity" class="field mt-1" type="number" min="1" max="30" value="30" required><span id="slotQuantityHint" class="muted mt-1 block text-xs"></span></label><label class="text-sm font-semibold sm:col-span-2">備註<textarea id="slotRemarks" class="field mt-1" rows="2" maxlength="200" placeholder="可填寫特別安排"></textarea></label><label id="singleNeedITWrap" class="sm:col-span-2 flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm font-semibold"><input id="slotNeedIT" type="checkbox" class="h-4 w-4"><span>需要 IT 同事幫手推 iPad 車</span></label></div><p id="slotModalHelp" class="muted mt-3 text-xs"></p><div class="mt-4 flex flex-wrap items-center gap-2"><button id="submitSlotBooking" class="primary" type="submit">提交申請</button><button id="closeSlotModalBottom" class="cart" type="button">關閉</button></div></form></div>
+<div id="slotBookingModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="slotModalTitle"><form id="slotBookingForm" class="modal-card"><div class="flex items-start justify-between gap-3"><div><h2 id="slotModalTitle" class="text-lg font-bold">時段申請與管理</h2><p id="slotModalMeta" class="muted mt-1 text-sm"></p></div><button id="closeSlotModal" class="cart" type="button" aria-label="關閉">✕</button></div><div id="slotModalRecords" class="booking-list mt-3"></div><div id="slotModalNotice" class="notice mt-3" aria-live="polite" hidden></div><div id="slotBookingFields" class="mt-4 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">教師代號 <span class="text-red-600">*</span><input id="slotApplicant" class="field mt-1" type="text" list="teacherCodes" maxlength="10" placeholder="選擇或輸入教師代號" autocomplete="off" required></label><label id="batchNeedITMasterWrap" class="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm font-semibold" hidden><input id="batchNeedITMaster" type="checkbox" class="h-4 w-4"><span>需要 IT 同事幫手推 iPad 車</span></label><label class="text-sm font-semibold">借用地點 <span class="text-red-600">*</span><input id="slotLocation" class="field mt-1" maxlength="50" placeholder="例如：課室／樓層" required></label><label class="text-sm font-semibold">借用數量 <span class="text-red-600">*</span><input id="slotQuantity" class="field mt-1" type="number" min="1" max="30" value="30" required><span id="slotQuantityHint" class="muted mt-1 block text-xs"></span></label><label class="text-sm font-semibold sm:col-span-2">備註<textarea id="slotRemarks" class="field mt-1" rows="2" maxlength="200" placeholder="可填寫特別安排"></textarea></label><label id="singleNeedITWrap" class="sm:col-span-2 flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm font-semibold"><input id="slotNeedIT" type="checkbox" class="h-4 w-4"><span>需要 IT 同事幫手推 iPad 車</span></label></div><p id="slotModalHelp" class="muted mt-3 text-xs"></p><div class="mt-4 flex flex-wrap items-center gap-2"><button id="submitSlotBooking" class="primary" type="submit">提交申請</button><button id="closeSlotModalBottom" class="cart" type="button">關閉</button></div></form></div>
 
-<div id="editModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="editTitle"><form id="editForm" class="modal-card"><div class="flex items-start justify-between gap-3"><div><h2 id="editTitle" class="text-lg font-bold">修改借用申請</h2><p id="editMeta" class="muted mt-1 text-sm"></p></div><button id="closeEdit" class="cart" type="button" aria-label="關閉">✕</button></div><div class="mt-4 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">借用日期<input id="editDate" class="field mt-1" type="date" required></label><label class="text-sm font-semibold">借用車輛<select id="editVehicle" class="field mt-1"><option value="1">一號車</option><option value="2">二號車</option><option value="3">三號車</option><option value="4">四號車</option></select></label><fieldset class="sm:col-span-2 rounded-lg border border-slate-200 p-3"><legend class="px-1 text-sm font-semibold">借用節次</legend><div id="editPeriods" class="grid grid-cols-2 gap-2 sm:grid-cols-4"></div></fieldset><label class="text-sm font-semibold">申請教師代號<input id="editApplicant" class="field mt-1" type="text" autocomplete="off" required></label><label class="text-sm font-semibold">借用地點<input id="editLocation" class="field mt-1" required></label><label class="text-sm font-semibold">借用數量<input id="editQuantity" class="field mt-1" type="number" min="1" max="30" required></label><label class="text-sm font-semibold">申請狀態<select id="editStatus" class="field mt-1"><option value="approved">已確認</option><option value="pending">申請中</option><option value="rejected">已取消／釋出</option></select></label><label class="text-sm font-semibold sm:col-span-2">備註<textarea id="editRemarks" class="field mt-1" rows="3" maxlength="300"></textarea></label><label class="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input id="editIT" type="checkbox" class="h-4 w-4">需要 IT 同事幫手推 iPad 車</label></div><div class="mt-4 flex flex-wrap items-center gap-3"><button id="saveEdit" class="primary" type="submit">儲存修改</button><button id="deleteEditRequest" class="cart" type="button">刪除此申請及相關時段</button><span id="editMessage" class="text-sm" aria-live="polite"></span></div></form></div>
+<div id="editModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="editTitle"><form id="editForm" class="modal-card"><div class="flex items-start justify-between gap-3"><div><h2 id="editTitle" class="text-lg font-bold">修改借用申請</h2><p id="editMeta" class="muted mt-1 text-sm"></p></div><button id="closeEdit" class="cart" type="button" aria-label="關閉">✕</button></div><div class="mt-4 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">借用日期<input id="editDate" class="field mt-1" type="date" required></label><label class="text-sm font-semibold">借用車輛<select id="editVehicle" class="field mt-1"><option value="1">一號車</option><option value="2">二號車</option><option value="3">三號車</option><option value="4">四號車</option></select></label><fieldset class="sm:col-span-2 rounded-lg border border-slate-200 p-3"><legend class="px-1 text-sm font-semibold">借用節次</legend><div id="editPeriods" class="grid grid-cols-2 gap-2 sm:grid-cols-4"></div></fieldset><label class="text-sm font-semibold">申請教師代號<input id="editApplicant" class="field mt-1" type="text" list="teacherCodes" autocomplete="off" required></label><label class="text-sm font-semibold">借用地點<input id="editLocation" class="field mt-1" required></label><label class="text-sm font-semibold">借用數量<input id="editQuantity" class="field mt-1" type="number" min="1" max="30" required></label><label class="text-sm font-semibold">申請狀態<select id="editStatus" class="field mt-1"><option value="approved">已確認</option><option value="pending">申請中</option><option value="rejected">已取消／釋出</option></select></label><label class="text-sm font-semibold sm:col-span-2">備註<textarea id="editRemarks" class="field mt-1" rows="3" maxlength="300"></textarea></label><label class="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input id="editIT" type="checkbox" class="h-4 w-4">需要 IT 同事幫手推 iPad 車</label></div><div class="mt-4 flex flex-wrap items-center gap-3"><button id="saveEdit" class="primary" type="submit">儲存修改</button><button id="deleteEditRequest" class="cart" type="button">刪除此申請及相關時段</button><span id="editMessage" class="text-sm" aria-live="polite"></span></div></form></div>
 
-<div id="adminSlotEditModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="adminSlotEditTitle"><form id="adminSlotEditForm" class="modal-card"><div class="flex items-start justify-between gap-3"><div><h2 id="adminSlotEditTitle" class="text-lg font-bold">編輯時段紀錄</h2><p class="muted mt-1 text-sm">直接修改單節時段資料。</p></div><button id="closeAdminSlotEdit" class="cart" type="button" aria-label="關閉">✕</button></div><input id="adminSlotId" type="hidden"><div class="mt-4 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">日期<input id="adminSlotDate" class="field mt-1" type="date" required></label><label class="text-sm font-semibold">車輛<select id="adminSlotVehicle" class="field mt-1"><option value="1">一號車</option><option value="2">二號車</option><option value="3">三號車</option><option value="4">四號車</option></select></label><label class="text-sm font-semibold">節次<select id="adminSlotPeriod" class="field mt-1" required></select></label><label class="text-sm font-semibold">時間<input id="adminSlotTime" class="field mt-1"></label><label class="text-sm font-semibold">教師代號<input id="adminSlotApplicant" class="field mt-1" type="text" autocomplete="off"></label><label class="text-sm font-semibold">借用地點<input id="adminSlotLocation" class="field mt-1"></label><label class="text-sm font-semibold">借用數量<input id="adminSlotQuantity" class="field mt-1" type="number" min="0" max="9999" required></label><label class="text-sm font-semibold">狀態<select id="adminSlotStatus" class="field mt-1"><option value="approved">已確認</option><option value="pending">申請中</option><option value="rejected">已取消／釋出</option><option value="cancelled">取消紀錄</option></select></label><label class="text-sm font-semibold sm:col-span-2">備註<textarea id="adminSlotRemarks" class="field mt-1" rows="3" maxlength="1000"></textarea></label></div><div class="mt-4 flex flex-wrap items-center gap-3"><button id="saveAdminSlot" class="primary" type="submit">儲存時段修改</button><span id="adminSlotEditMessage" class="text-sm" aria-live="polite"></span></div></form></div>
+<div id="adminSlotEditModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="adminSlotEditTitle"><form id="adminSlotEditForm" class="modal-card"><div class="flex items-start justify-between gap-3"><div><h2 id="adminSlotEditTitle" class="text-lg font-bold">編輯時段紀錄</h2><p class="muted mt-1 text-sm">直接修改單節時段資料。</p></div><button id="closeAdminSlotEdit" class="cart" type="button" aria-label="關閉">✕</button></div><input id="adminSlotId" type="hidden"><div class="mt-4 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">日期<input id="adminSlotDate" class="field mt-1" type="date" required></label><label class="text-sm font-semibold">車輛<select id="adminSlotVehicle" class="field mt-1"><option value="1">一號車</option><option value="2">二號車</option><option value="3">三號車</option><option value="4">四號車</option></select></label><label class="text-sm font-semibold">節次<select id="adminSlotPeriod" class="field mt-1" required></select></label><label class="text-sm font-semibold">時間<input id="adminSlotTime" class="field mt-1"></label><label class="text-sm font-semibold">教師代號<input id="adminSlotApplicant" class="field mt-1" type="text" list="teacherCodes" autocomplete="off"></label><label class="text-sm font-semibold">借用地點<input id="adminSlotLocation" class="field mt-1"></label><label class="text-sm font-semibold">借用數量<input id="adminSlotQuantity" class="field mt-1" type="number" min="0" max="9999" required></label><label class="text-sm font-semibold">狀態<select id="adminSlotStatus" class="field mt-1"><option value="approved">已確認</option><option value="pending">申請中</option><option value="rejected">已取消／釋出</option><option value="cancelled">取消紀錄</option></select></label><label class="text-sm font-semibold sm:col-span-2">備註<textarea id="adminSlotRemarks" class="field mt-1" rows="3" maxlength="1000"></textarea></label></div><div class="mt-4 flex flex-wrap items-center gap-3"><button id="saveAdminSlot" class="primary" type="submit">儲存時段修改</button><span id="adminSlotEditMessage" class="text-sm" aria-live="polite"></span></div></form></div>
 
 <footer class="muted mt-4 text-xs">如數量不正確，請聯絡資訊科技組。每部 iPad 車最多 30 部。</footer></main>
 
@@ -98,6 +100,14 @@ const REQ_TABLE = 'ipad_requests';
 const SLOTS_TABLE = 'ipad_slot_status';
 const MAX_UNITS = 30;
 const VEHICLE_NAMES = { 1: '一號車', 2: '二號車', 3: '三號車', 4: '四號車' };
+
+// 僅存放教師單字代號（不包含全名）
+const TEACHER_CODES = [
+  '曉','諾','銓','前','心','軒','皓','琪','儀','敏','亮','韶','穎','妮','魏',
+  '鑾','中','詩','貞','君','翠','希','渝','妙','童','玉','菁','琛','嫻','榮',
+  '麟','丹','盈','陽','家','智','易','梁','明','雅','翹','鄭','樂','祈','蕙',
+  '欣','卓','英','寶','蔡','妍','悅','愛','傲','珊','潔','朗','鄒','恒','虞','晴'
+];
 
 const periods = [
   { id: 'duty', label: '當值', time: '7:30–8:00', fixed: true },
@@ -122,24 +132,41 @@ let selectedDate = '';
 let daySlots = [];
 let multiSelectMode = false;
 let multiSelectedKeys = new Set(); // 格式: "vehicle:periodId"
-let activeModalTargets = []; // [{ vehicle, period }]
+let activeModalTargets = [];
 let adminToken = sessionStorage.getItem('ipad_admin_token') || '';
 let adminRequests = [];
 let adminSlots = [];
 let editingRequest = null;
 
-// DOM 捷徑
 const $ = id => document.getElementById(id);
 
-function getHKTodayISO() {
+// 填充教師代號下拉選單（僅顯示代號）
+function populateTeacherCodes() {
+  const dl = $('teacherCodes');
+  dl.innerHTML = TEACHER_CODES.map(code => `<option value="${code}"></option>`).join('');
+}
+
+// 取得香港目前日期與時間
+function getHKNow() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Hong_Kong',
     year: 'numeric',
     month: '2-digit',
-    day: '2-digit'
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
   }).formatToParts(new Date());
   const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
-  return `${map.year}-${map.month}-${map.day}`;
+  const hour = map.hour === '24' ? '00' : map.hour;
+  const dateStr = `${map.year}-${map.month}-${map.day}`;
+  const timeStr = `${hour}:${map.minute}:${map.second}`;
+  return {
+    dateStr,
+    timeStr,
+    isoTimestamp: `${dateStr}T${timeStr}`
+  };
 }
 
 function addDays(isoDate, days) {
@@ -154,35 +181,41 @@ function formatWeekday(isoDate) {
   return ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][dt.getUTCDay()];
 }
 
+// 計算最早仍可預約的日期（20:00 前為明天；20:00 後為後日）
+function getEarliestOpenDate() {
+  const now = getHKNow();
+  return now.timeStr < '20:00:00' ? addDays(now.dateStr, 1) : addDays(now.dateStr, 2);
+}
+
+// 檢查指定日期是否仍在「借用日前一晚 20:00 前」及 60 日開放範圍內
+function getDateBookingStatus(isoDate) {
+  const now = getHKNow();
+  const maxDate = addDays(now.dateStr, 60);
+  const cutoffDate = addDays(isoDate, -1);
+  const cutoffTimestamp = `${cutoffDate}T20:00:00`;
+
+  if (now.isoTimestamp >= cutoffTimestamp) {
+    return {
+      open: false,
+      reason: `⛔ 已過截止時間（${isoDate} 的預約及取消已於 ${cutoffDate} 20:00 截止），目前僅供查閱。`
+    };
+  }
+  if (isoDate > maxDate) {
+    return {
+      open: false,
+      reason: `⚠️ ${isoDate} 超出「今日起計 60 日內」的公開預約範圍，目前僅供查閱。`
+    };
+  }
+  return {
+    open: true,
+    reason: `💡 點擊空格即可預約；點擊已有預約的格子可輸入原教師代號取消（截止時間：${cutoffDate} 20:00）。`
+  };
+}
+
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, s => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[s]));
-}
-
-function stripCancelCode(remarks) {
-  return String(remarks || '').replace(/\s*\|?\s*\[取消碼:\d+\]/g, '').trim();
-}
-
-function hasCancelCode(remarks) {
-  return /\[取消碼:\d+\]/.test(String(remarks || ''));
-}
-
-function getSavedCancelCodes() {
-  try {
-    return JSON.parse(localStorage.getItem('ipad_cancel_codes') || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function saveCancelCode(requestKey, code) {
-  if (!requestKey || !code) return;
-  try {
-    const map = getSavedCancelCodes();
-    map[requestKey] = code;
-    localStorage.setItem('ipad_cancel_codes', JSON.stringify(map));
-  } catch {}
 }
 
 // Supabase REST / RPC 統一請求輔助
@@ -210,27 +243,28 @@ async function sbFetch(path, options = {}, useAdminToken = false) {
   return data;
 }
 
-// 通知訊息控制
 function showStatus(el, msg, type = '') {
   el.textContent = msg;
   el.className = `notice ${type}`.trim();
   el.hidden = !msg;
 }
 
-// 初始化日期與週曆列
+// 初始化日期與週曆列（預設跳至最早可預約日期）
 function initDates() {
-  const today = getHKTodayISO();
-  const maxDate = addDays(today, 60);
-  selectedDate = today;
+  const now = getHKNow();
+  const earliestOpen = getEarliestOpenDate();
+  const maxDate = addDays(now.dateStr, 60);
+  selectedDate = earliestOpen;
   $('dateInput').value = selectedDate;
-  $('dateInput').min = today;
+  $('dateInput').min = now.dateStr;
   $('dateInput').max = maxDate;
   renderDatebar();
 }
 
 function renderDatebar() {
-  const today = getHKTodayISO();
-  const maxDate = addDays(today, 60);
+  const now = getHKNow();
+  const earliestOpen = getEarliestOpenDate();
+  const maxDate = addDays(now.dateStr, 60);
   const [y, m, d] = selectedDate.split('-').map(Number);
   const base = new Date(Date.UTC(y, m - 1, d));
   const dayOfWeek = base.getUTCDay();
@@ -251,14 +285,11 @@ function renderDatebar() {
 
   $('sheetHeading').innerHTML = `
     <div>📅 ${selectedDate}（${formatWeekday(selectedDate)}）iPad 借用總表</div>
-    <span>可預約範圍：${today} 至 ${maxDate}</span>
+    <span>可預約範圍：${earliestOpen} 至 ${maxDate}</span>
   `;
 
-  if (selectedDate < today || selectedDate > maxDate) {
-    showStatus($('cutoffNotice'), '⚠️ 所選日期超出「今日起計 60 日內」的公開預約範圍，僅供檢視。', 'error');
-  } else {
-    showStatus($('cutoffNotice'), '💡 點擊空白或未滿額格子即可預約；點擊已有預約的格子可輸入 4 位數取消碼取消。');
-  }
+  const status = getDateBookingStatus(selectedDate);
+  showStatus($('cutoffNotice'), status.reason, status.open ? '' : 'error');
 }
 
 async function selectDate(iso) {
@@ -323,6 +354,7 @@ function getSlotBookings(vehicle, periodId) {
 function renderSchedule() {
   const tbody = $('slotRows');
   tbody.innerHTML = '';
+  const isDateOpen = getDateBookingStatus(selectedDate).open;
 
   for (const p of periods) {
     const tr = document.createElement('tr');
@@ -347,19 +379,19 @@ function renderSchedule() {
       btn.type = 'button';
 
       let stateClass = 'available';
-      let labelText = `可申請（剩 ${MAX_UNITS} 部）`;
+      let labelText = isDateOpen ? `可申請（剩 ${MAX_UNITS} 部）` : `已截止（剩 ${MAX_UNITS} 部）`;
 
       if (bookedQty > 0) {
         stateClass = remaining === 0 ? 'full' : 'partial';
         const lines = bookings.map(b => {
-          const cleanRem = stripCancelCode(b.remarks);
-          return `${b.applicant} · ${b.location} (${b.quantity}部)${cleanRem ? `\n${cleanRem}` : ''}`;
+          const remText = String(b.remarks || '').trim();
+          return `${b.applicant} · ${b.location} (${b.quantity}部)${remText ? `\n${remText}` : ''}`;
         });
-        lines.push(remaining === 0 ? '已滿額' : `尚餘 ${remaining} 部`);
+        lines.push(remaining === 0 ? '已滿額' : (isDateOpen ? `尚餘 ${remaining} 部` : `已截止（餘 ${remaining} 部）`));
         labelText = lines.join('\n');
       }
 
-      btn.className = `car-cell ${stateClass}${multiSelectedKeys.has(key) ? ' multi-selected' : ''}`;
+      btn.className = `car-cell ${stateClass}${isDateOpen ? '' : ' closed'}${multiSelectedKeys.has(key) ? ' multi-selected' : ''}`;
       btn.textContent = labelText;
       btn.onclick = () => handleCellClick(v, p.id);
       td.appendChild(btn);
@@ -408,9 +440,8 @@ $('adminMultiManage').onclick = () => {
 // 開啟時段申請與取消管理彈窗
 function openSlotModal(targets) {
   activeModalTargets = targets;
-  const today = getHKTodayISO();
-  const maxDate = addDays(today, 60);
-  const inWindow = selectedDate >= today && selectedDate <= maxDate;
+  const dateStatus = getDateBookingStatus(selectedDate);
+  const isDateOpen = dateStatus.open;
   const filterTeacher = $('multiSelectTeacher').value.trim();
 
   if (targets.length === 1) {
@@ -423,10 +454,9 @@ function openSlotModal(targets) {
     $('slotModalMeta').textContent = `借用日期：${selectedDate}`;
   }
 
-  // 渲染現有預約紀錄與取消驗證區塊
+  // 渲染現有預約紀錄（如未過截止時間則顯示取消操作）
   const recContainer = $('slotModalRecords');
   recContainer.innerHTML = '';
-  const savedCodes = getSavedCancelCodes();
 
   let minAvailableRemaining = Infinity;
   let bookableCount = 0;
@@ -445,9 +475,7 @@ function openSlotModal(targets) {
 
     for (const b of bookings) {
       if (filterTeacher && b.applicant !== filterTeacher) continue;
-      const rk = String(b.requestKey || b.request_key || '').trim();
-      const autoCode = savedCodes[rk] || '';
-      const cleanRem = stripCancelCode(b.remarks);
+      const remText = String(b.remarks || '').trim();
 
       const card = document.createElement('div');
       card.className = 'booking-item';
@@ -455,61 +483,69 @@ function openSlotModal(targets) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span class="font-bold text-sm">${escapeHtml(VEHICLE_NAMES[t.vehicle])} · ${escapeHtml(pName)}</span>
-            <span class="ml-2 text-sm">教師：<b>${escapeHtml(b.applicant)}</b>｜地點：<b>${escapeHtml(b.location)}</b>｜數量：<b>${b.quantity} 部</b></span>
-            ${cleanRem ? `<div class="muted text-xs mt-1">備註：${escapeHtml(cleanRem)}</div>` : ''}
+            <span class="ml-2 text-sm">教師代號：<b>${escapeHtml(b.applicant)}</b>｜地點：<b>${escapeHtml(b.location)}</b>｜數量：<b>${b.quantity} 部</b></span>
+            ${remText ? `<div class="muted text-xs mt-1">備註：${escapeHtml(remText)}</div>` : ''}
           </div>
-          <button type="button" class="cart text-xs cancel-trigger-btn">取消此預約</button>
+          ${isDateOpen ? '<button type="button" class="cart text-xs cancel-trigger-btn">取消此預約</button>' : '<span class="tag text-xs">已截止異動</span>'}
         </div>
+        ${isDateOpen ? `
         <div class="cancel-box mt-2 flex flex-wrap items-center gap-2" hidden>
-          <input type="text" maxlength="6" class="field cancel-code-input" style="width:150px;padding:7px 10px" placeholder="輸入 4 位數取消碼" value="${escapeHtml(autoCode)}">
+          <input type="text" list="teacherCodes" maxlength="10" class="field cancel-teacher-input" style="width:140px;padding:7px 10px" placeholder="輸入教師代號" value="${escapeHtml(filterTeacher)}">
           <button type="button" class="primary text-xs confirm-cancel-btn" style="padding:8px 13px">確認取消</button>
-          <span class="text-xs muted">請輸入提交時取得的 4 位數取消碼</span>
-        </div>
+          <span class="text-xs muted">請輸入原預約教師代號以確認取消</span>
+        </div>` : ''}
       `;
 
-      const triggerBtn = card.querySelector('.cancel-trigger-btn');
-      const cancelBox = card.querySelector('.cancel-box');
-      const codeInput = card.querySelector('.cancel-code-input');
-      const confirmBtn = card.querySelector('.confirm-cancel-btn');
+      if (isDateOpen) {
+        const triggerBtn = card.querySelector('.cancel-trigger-btn');
+        const cancelBox = card.querySelector('.cancel-box');
+        const teacherInput = card.querySelector('.cancel-teacher-input');
+        const confirmBtn = card.querySelector('.confirm-cancel-btn');
 
-      triggerBtn.onclick = () => {
-        cancelBox.hidden = !cancelBox.hidden;
-        if (!cancelBox.hidden) codeInput.focus();
-      };
+        triggerBtn.onclick = () => {
+          cancelBox.hidden = !cancelBox.hidden;
+          if (!cancelBox.hidden) teacherInput.focus();
+        };
 
-      confirmBtn.onclick = async () => {
-        const code = codeInput.value.trim();
-        if (hasCancelCode(b.remarks) && !code) {
-          showStatus($('slotModalNotice'), '請輸入 4 位數取消碼才可取消預約。', 'error');
-          codeInput.focus();
-          return;
-        }
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = '取消中…';
-        try {
-          await sbFetch('/rest/v1/rpc/cancel_ipad_slot', {
-            method: 'POST',
-            body: JSON.stringify({
-              p_slot_id: String(b.id),
-              p_cancel_code: code
-            })
-          });
-          await loadSlots();
-          openSlotModal(activeModalTargets);
-          showStatus($('slotModalNotice'), '✅ 已成功取消該預約並釋出 iPad 名額！', 'ok');
-        } catch (err) {
-          showStatus($('slotModalNotice'), `取消失敗：${err.message}`, 'error');
-          confirmBtn.disabled = false;
-          confirmBtn.textContent = '確認取消';
-        }
-      };
+        confirmBtn.onclick = async () => {
+          const code = teacherInput.value.trim();
+          if (!code) {
+            showStatus($('slotModalNotice'), '請先選擇或輸入原預約的教師代號。', 'error');
+            teacherInput.focus();
+            return;
+          }
+          if (code !== String(b.applicant).trim()) {
+            showStatus($('slotModalNotice'), '輸入的教師代號與原預約不符。', 'error');
+            teacherInput.focus();
+            return;
+          }
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = '取消中…';
+          try {
+            await sbFetch('/rest/v1/rpc/cancel_ipad_slot', {
+              method: 'POST',
+              body: JSON.stringify({
+                p_slot_id: String(b.id),
+                p_applicant_code: code
+              })
+            });
+            await loadSlots();
+            openSlotModal(activeModalTargets);
+            showStatus($('slotModalNotice'), '✅ 已成功取消該預約並釋出 iPad 名額！', 'ok');
+          } catch (err) {
+            showStatus($('slotModalNotice'), `取消失敗：${err.message}`, 'error');
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = '確認取消';
+          }
+        };
+      }
 
       recContainer.appendChild(card);
     }
   }
 
   // 控制新增預約表單顯示
-  const canBook = inWindow && bookableCount > 0;
+  const canBook = isDateOpen && bookableCount > 0;
   $('slotBookingFields').hidden = !canBook;
   $('submitSlotBooking').hidden = !canBook;
   $('slotModalNotice').hidden = true;
@@ -521,9 +557,12 @@ function openSlotModal(targets) {
     $('slotQuantityHint').textContent = `所選時段最多可借 ${maxAllowed} 部`;
     $('batchNeedITMasterWrap').hidden = targets.length <= 1;
     $('singleNeedITWrap').hidden = targets.length > 1;
-    $('slotModalHelp').textContent = '提交後系統會即時鎖定名額並產生一組 4 位數取消碼，請妥善記下以便日後取消。';
+    if (filterTeacher) $('slotApplicant').value = filterTeacher;
+    $('slotModalHelp').textContent = '填妥教師代號、地點及數量後提交；申請會即時確認，無須管理員批准。';
+  } else if (!isDateOpen) {
+    $('slotModalHelp').textContent = dateStatus.reason;
   } else {
-    $('slotModalHelp').textContent = inWindow ? '所選時段目前均已滿額，如需取消現有預約請點擊上方「取消此預約」。' : '此日期不在公開預約開放範圍內。';
+    $('slotModalHelp').textContent = '所選時段目前均已滿額，如需取消現有預約請點擊上方「取消此預約」。';
   }
 
   $('slotBookingModal').hidden = false;
@@ -538,18 +577,28 @@ $('closeSlotModalBottom').onclick = closeSlotModal;
 // 原子提交預約（呼叫 submit_ipad_booking）
 $('slotBookingForm').onsubmit = async e => {
   e.preventDefault();
+  const dateStatus = getDateBookingStatus(selectedDate);
+  if (!dateStatus.open) {
+    showStatus($('slotModalNotice'), dateStatus.reason, 'error');
+    return;
+  }
+
   const applicant = $('slotApplicant').value.trim();
   const location = $('slotLocation').value.trim();
   const quantity = Number($('slotQuantity').value);
   const remarks = $('slotRemarks').value.trim();
   const needIT = activeModalTargets.length > 1 ? $('batchNeedITMaster').checked : $('slotNeedIT').checked;
 
-  if (!applicant || !location || !Number.isInteger(quantity) || quantity < 1 || quantity > 30) {
-    showStatus($('slotModalNotice'), '請填妥教師代號、借用地點及有效數量（1–30 部）。', 'error');
+  if (!TEACHER_CODES.includes(applicant)) {
+    showStatus($('slotModalNotice'), '請從選單選擇或輸入有效的單字教師代號。', 'error');
+    $('slotApplicant').focus();
+    return;
+  }
+  if (!location || !Number.isInteger(quantity) || quantity < 1 || quantity > 30) {
+    showStatus($('slotModalNotice'), '請填妥借用地點及有效數量（1–30 部）。', 'error');
     return;
   }
 
-  // 篩選出仍有足夠剩餘名額的時段，並按車輛分組呼叫原子函式
   const byVehicle = new Map();
   for (const t of activeModalTargets) {
     const bookings = getSlotBookings(t.vehicle, t.period);
@@ -571,10 +620,9 @@ $('slotBookingForm').onsubmit = async e => {
   submitBtn.textContent = '提交中…';
 
   try {
-    const results = [];
     for (const [vehicle, slotsArr] of byVehicle.entries()) {
       const reqKey = `req-${Date.now()}-v${vehicle}-${Math.random().toString(36).slice(2, 7)}`;
-      const res = await sbFetch('/rest/v1/rpc/submit_ipad_booking', {
+      await sbFetch('/rest/v1/rpc/submit_ipad_booking', {
         method: 'POST',
         body: JSON.stringify({
           p_request_key: reqKey,
@@ -589,10 +637,6 @@ $('slotBookingForm').onsubmit = async e => {
           p_slots: slotsArr
         })
       });
-      if (res && res.cancelCode) {
-        saveCancelCode(res.requestKey || reqKey, res.cancelCode);
-        results.push(`${VEHICLE_NAMES[vehicle]} 取消碼：${res.cancelCode}`);
-      }
     }
 
     multiSelectedKeys.clear();
@@ -600,10 +644,9 @@ $('slotBookingForm').onsubmit = async e => {
     await loadSlots();
     closeSlotModal();
 
-    const codeSummary = results.join(' ｜ ');
     showStatus(
       $('globalBookingAlert'),
-      `✅ 預約已即時確認！${codeSummary}（請記下此 4 位數取消碼，如需取消預約時必須輸入）`,
+      `✅ 預約已即時確認！（日期：${selectedDate}｜教師代號：${applicant}｜地點：${location}）`,
       'ok'
     );
     $('slotRemarks').value = '';
@@ -705,7 +748,7 @@ function renderAdminLists() {
     div.innerHTML = `
       <div class="text-sm">
         <b>${escapeHtml(r.date)}</b> · <b>${escapeHtml(VEHICLE_NAMES[r.vehicle] || r.vehicle)}</b> · 節次：<b>${escapeHtml(slotLabels)}</b><br>
-        教師：<b>${escapeHtml(r.applicant)}</b>｜地點：<b>${escapeHtml(r.location)}</b>｜數量：<b>${r.quantity} 部</b>｜狀態：<b>${escapeHtml(r.status)}</b>
+        教師代號：<b>${escapeHtml(r.applicant)}</b>｜地點：<b>${escapeHtml(r.location)}</b>｜數量：<b>${r.quantity} 部</b>｜狀態：<b>${escapeHtml(r.status)}</b>
         ${r.remarks ? `<div class="muted text-xs mt-1">備註：${escapeHtml(r.remarks)}</div>` : ''}
       </div>
       <div class="flex gap-2">
@@ -734,7 +777,7 @@ function renderAdminLists() {
     div.innerHTML = `
       <div>
         <b>${escapeHtml(VEHICLE_NAMES[s.vehicle] || s.vehicle)}</b> 第 <b>${escapeHtml(s.period)}</b> 節 ｜
-        教師：<b>${escapeHtml(s.applicant)}</b> ｜ 地點：${escapeHtml(s.location)} ｜ 數量：${s.quantity} 部 ｜ 狀態：<b>${escapeHtml(s.status)}</b>
+        教師代號：<b>${escapeHtml(s.applicant)}</b> ｜ 地點：${escapeHtml(s.location)} ｜ 數量：${s.quantity} 部 ｜ 狀態：<b>${escapeHtml(s.status)}</b>
         ${s.remarks ? `<div class="muted text-xs">備註：${escapeHtml(s.remarks)}</div>` : ''}
       </div>
       <div class="flex gap-2">
@@ -753,7 +796,6 @@ function renderAdminLists() {
   }
 }
 
-// 管理員修改整張申請單
 function openEditRequestModal(r) {
   editingRequest = r;
   $('editMeta').textContent = `申請編號：${r.requestKey || r.request_key || r.id}`;
@@ -855,7 +897,6 @@ $('deleteEditRequest').onclick = async () => {
   await loadSlots();
 };
 
-// 管理員修改單節時段
 function openAdminSlotEditModal(s) {
   $('adminSlotId').value = s.id;
   $('adminSlotDate').value = s.date;
@@ -915,7 +956,7 @@ $('exportExcelBtn').onclick = async () => {
     }
     const row = [p.label, p.time];
     for (let v = 1; v <= 4; v++) {
-      const list = getSlotBookings(v, p.id).map(b => `${b.applicant} ${b.location} (${b.quantity}部) ${stripCancelCode(b.remarks)}`.trim());
+      const list = getSlotBookings(v, p.id).map(b => `${b.applicant} ${b.location} (${b.quantity}部) ${String(b.remarks || '').trim()}`.trim());
       row.push(list.join('\n') || '—');
     }
     ws.addRow(row);
@@ -933,6 +974,7 @@ $('exportPdfBtn').onclick = () => {
 };
 
 // 啟動頁面
+populateTeacherCodes();
 initDates();
 if (adminToken) updateAdminAuthUI(true);
 loadSlots();

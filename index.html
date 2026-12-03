@@ -108,6 +108,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_F1Gu0lKuyBAqpH-TM_owXg_UWZs4B2b';
 const REQ_TABLE = 'ipad_requests';
 const SLOTS_TABLE = 'ipad_slot_status';
 const MAX_UNITS = 30;
+const AUTO_REFRESH_MS = 60 * 1000; // 每 1 分鐘自動刷新一次
 const VEHICLE_NAMES = { 1: '一號車', 2: '二號車', 3: '三號車', 4: '四號車' };
 
 // 常用教師代號下拉選單（不包含全名；亦允許老師自行輸入其他代號）
@@ -146,6 +147,8 @@ let adminToken = sessionStorage.getItem('ipad_admin_token') || '';
 let adminRequests = [];
 let adminSlots = [];
 let editingRequest = null;
+let lastSyncTimeText = '';
+let lastSyncTimestamp = 0;
 
 const $ = id => document.getElementById(id);
 
@@ -288,7 +291,10 @@ function renderDatebar() {
 
   $('sheetHeading').innerHTML = `
     <div>📅 ${selectedDate}（${formatWeekday(selectedDate)}）iPad 借用總表</div>
-    <span>可預約範圍：${earliestOpen} 至 ${maxDate}</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="lastSyncBadge">🔄 每分鐘自動更新${lastSyncTimeText ? `（${lastSyncTimeText}）` : ''}</span>
+      <span>可預約範圍：${earliestOpen} 至 ${maxDate}</span>
+    </div>
   `;
 
   const status = getDateBookingStatus(selectedDate);
@@ -307,8 +313,10 @@ async function selectDate(iso) {
   }
 }
 
-async function loadSlots() {
-  showStatus($('connectionStatus'), '正在載入可借用時段…');
+async function loadSlots(silent = false) {
+  if (!silent) {
+    showStatus($('connectionStatus'), '正在載入可借用時段…');
+  }
   try {
     const raw = await sbFetch(`/rest/v1/${SLOTS_TABLE}?select=*&date=eq.${encodeURIComponent(selectedDate)}&limit=1000`);
     const sorted = (Array.isArray(raw) ? raw : []).sort((a, b) =>
@@ -342,10 +350,16 @@ async function loadSlots() {
     }
 
     daySlots = active;
+    lastSyncTimeText = getHKNow().timeStr;
+    lastSyncTimestamp = Date.now();
+    const badge = $('lastSyncBadge');
+    if (badge) badge.textContent = `🔄 每分鐘自動更新（${lastSyncTimeText}）`;
     $('connectionStatus').hidden = true;
     renderSchedule();
   } catch (err) {
-    showStatus($('connectionStatus'), `讀取時段失敗：${err.message}`, 'error');
+    if (!silent) {
+      showStatus($('connectionStatus'), `讀取時段失敗：${err.message}`, 'error');
+    }
   }
 }
 
@@ -723,9 +737,11 @@ $('logoutBtn').onclick = () => {
 
 $('refreshAdminBtn').onclick = () => loadAdminData();
 
-async function loadAdminData() {
+async function loadAdminData(silent = false) {
   if (!adminToken) return;
-  $('adminMessage').textContent = `正在載入 ${selectedDate} 管理員資料…`;
+  if (!silent) {
+    $('adminMessage').textContent = `正在載入 ${selectedDate} 管理員資料…`;
+  }
   try {
     const [reqs, slots] = await Promise.all([
       sbFetch(`/rest/v1/${REQ_TABLE}?select=*&date=eq.${encodeURIComponent(selectedDate)}&limit=500`, {}, true),
@@ -734,9 +750,13 @@ async function loadAdminData() {
     adminRequests = Array.isArray(reqs) ? reqs : [];
     adminSlots = Array.isArray(slots) ? slots : [];
     renderAdminLists();
-    $('adminMessage').textContent = `已載入 ${selectedDate}：申請單 ${adminRequests.length} 筆、時段紀錄 ${adminSlots.length} 筆`;
+    if (!silent) {
+      $('adminMessage').textContent = `已載入 ${selectedDate}：申請單 ${adminRequests.length} 筆、時段紀錄 ${adminSlots.length} 筆`;
+    }
   } catch (err) {
-    $('adminMessage').textContent = `載入失敗（請確認帳號已加入 admin_users）：${err.message}`;
+    if (!silent) {
+      $('adminMessage').textContent = `載入失敗（請確認帳號已加入 admin_users）：${err.message}`;
+    }
   }
 }
 
@@ -976,6 +996,26 @@ $('exportPdfBtn').onclick = () => {
   $('appTab').click();
   setTimeout(() => window.print(), 150);
 };
+
+// ===================== 每 1 分鐘自動刷新（避開彈窗填寫與背景分頁） =====================
+async function runSilentAutoRefresh() {
+  if (document.hidden) return;
+  if (!$('slotBookingModal').hidden || !$('editModal').hidden || !$('adminSlotEditModal').hidden) return;
+  if (multiSelectMode) return;
+
+  await loadSlots(true);
+  if (!$('adminView').hidden && adminToken) {
+    await loadAdminData(true);
+  }
+}
+
+setInterval(runSilentAutoRefresh, AUTO_REFRESH_MS);
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - lastSyncTimestamp >= AUTO_REFRESH_MS) {
+    runSilentAutoRefresh();
+  }
+});
 
 // 啟動頁面
 populateTeacherCodes();

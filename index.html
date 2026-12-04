@@ -22,7 +22,7 @@ nav .cart.active{background:#fff;color:#273f7b;box-shadow:0 2px 8px #263a5f1a}
 .panel h2{display:flex;align-items:center;gap:10px;color:#1d2c48;font-size:1.08rem}
 .step-number{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;border-radius:10px;background:#eaf0ff;color:#4057a8;font-size:13px;font-weight:800}
 .datebar{display:flex;gap:8px;overflow:auto;padding:13px 2px 7px;scrollbar-width:thin}
-.day{min-width:100px;border:1px solid #e6eaf2;border-radius:14px;padding:11px 12px;background:#f8f9fc;color:#516077;font-weight:700;cursor:pointer;transition:all .16s}
+.day{min-width:108px;border:1px solid #e6eaf2;border-radius:14px;padding:11px 12px;background:#f8f9fc;color:#516077;font-weight:700;cursor:pointer;transition:all .16s}
 .day:hover{border-color:#aebfe0;transform:translateY(-1px)}
 .day.active{background:#344f9b;border-color:#344f9b;color:#fff;box-shadow:0 5px 12px #344f9b25}
 .schedule-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f7fb;border:1px solid #e6ebf2;border-radius:12px;padding:10px 12px;color:#273b5e;font-weight:650}
@@ -87,7 +87,7 @@ footer{padding:10px 2px;border-top:1px solid #e1e7f0}
 </datalist>
 
 <div id="applicantView">
-<section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold text-lg"><span class="step-number">01</span>選擇借用日期</h2><p class="muted text-sm">查看每部車各節的已借及剩餘數量（須於借用日前一晚 20:00 前預約）</p></div><div class="flex items-center gap-2"><button id="prevWeek" class="cart" type="button" aria-label="上一週">‹</button><input id="dateInput" class="field" style="width:auto" type="date" aria-label="選擇日期"><button id="nextWeek" class="cart" type="button" aria-label="下一週">›</button></div></div><div id="datebar" class="datebar mt-2"></div></section>
+<section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold text-lg"><span class="step-number">01</span>選擇借用日期</h2><p class="muted text-sm">查看每部車各節的已借及剩餘數量（週一至週五上課日；須於借用日前一晚 20:00 前預約）</p></div><div class="flex items-center gap-2"><button id="prevWeek" class="cart" type="button" aria-label="上一週">‹</button><input id="dateInput" class="field" style="width:auto" type="date" aria-label="選擇日期"><button id="nextWeek" class="cart" type="button" aria-label="下一週">›</button></div></div><div id="datebar" class="datebar mt-2"></div></section>
 
 <section class="panel mt-3 p-4 sm:p-5"><div class="flex flex-wrap justify-between gap-2 items-end"><div><h2 class="font-bold text-lg"><span class="step-number">02</span>選擇車輛及時段</h2></div><div class="flex flex-wrap items-center gap-2"><button id="adminMultiToggle" class="cart" type="button">☑️ 多選預約格</button><span id="slotCount" class="tag">已選 0 節</span><input id="multiSelectTeacher" class="field" style="width:auto;min-width:150px" type="text" list="teacherCodes" maxlength="10" placeholder="篩選教師代號" autocomplete="off" hidden aria-label="篩選自己的教師代號"><button id="adminMultiManage" class="primary" type="button" hidden>開啟所選時段</button></div></div><div id="sheetHeading" class="schedule-heading mt-3"></div><div id="cutoffNotice" class="notice mt-2" aria-live="polite"></div><div class="status-legend" aria-label="時段狀態說明"><span><i class="legend-free" aria-hidden="true"></i>可申請</span><span><i class="legend-partial" aria-hidden="true"></i>部分已借出</span><span><i class="legend-full" aria-hidden="true"></i>已滿額</span><span><i class="legend-selected" aria-hidden="true"></i>已選取</span><span class="scroll-hint">手機可左右滑動查看四部車 →</span></div><div class="tablewrap mt-0"><table class="schedule-table all-carts"><thead><tr><th style="width:86px">節次</th><th style="width:120px">時間</th><th>一號車</th><th>二號車</th><th>三號車</th><th>四號車</th></tr></thead><tbody id="slotRows"></tbody></table></div></section>
 </div>
@@ -185,15 +185,38 @@ function addDays(isoDate, days) {
   return dt.toISOString().slice(0, 10);
 }
 
-function formatWeekday(isoDate) {
+function getDayOfWeek(isoDate) {
   const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][dt.getUTCDay()];
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=週日, 6=週六
+}
+
+function isWeekend(isoDate) {
+  const dow = getDayOfWeek(isoDate);
+  return dow === 0 || dow === 6;
+}
+
+function nextWeekday(isoDate) {
+  const dow = getDayOfWeek(isoDate);
+  if (dow === 6) return addDays(isoDate, 2); // 週六 -> 週一
+  if (dow === 0) return addDays(isoDate, 1); // 週日 -> 週一
+  return isoDate;
+}
+
+function prevWeekday(isoDate) {
+  const dow = getDayOfWeek(isoDate);
+  if (dow === 0) return addDays(isoDate, -2); // 週日 -> 週五
+  if (dow === 6) return addDays(isoDate, -1); // 週六 -> 週五
+  return isoDate;
+}
+
+function formatWeekday(isoDate) {
+  return ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][getDayOfWeek(isoDate)];
 }
 
 function getEarliestOpenDate() {
   const now = getHKNow();
-  return now.timeStr < '20:00:00' ? addDays(now.dateStr, 1) : addDays(now.dateStr, 2);
+  const raw = now.timeStr < '20:00:00' ? addDays(now.dateStr, 1) : addDays(now.dateStr, 2);
+  return nextWeekday(raw);
 }
 
 function getDateBookingStatus(isoDate) {
@@ -202,6 +225,12 @@ function getDateBookingStatus(isoDate) {
   const cutoffDate = addDays(isoDate, -1);
   const cutoffTimestamp = `${cutoffDate}T20:00:00`;
 
+  if (isWeekend(isoDate)) {
+    return {
+      open: false,
+      reason: '⛔ 週六及週日不設 iPad 借用，請選擇週一至週五上課日。'
+    };
+  }
   if (now.isoTimestamp >= cutoffTimestamp) {
     return {
       open: false,
@@ -270,16 +299,15 @@ function initDates() {
 function renderDatebar() {
   const now = getHKNow();
   const earliestOpen = getEarliestOpenDate();
-  const maxDate = addDays(now.dateStr, 60);
-  const [y, m, d] = selectedDate.split('-').map(Number);
-  const base = new Date(Date.UTC(y, m - 1, d));
-  const dayOfWeek = base.getUTCDay();
+  const maxOpenDate = prevWeekday(addDays(now.dateStr, 60));
+  const dayOfWeek = getDayOfWeek(selectedDate);
   const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
   const startIso = addDays(selectedDate, mondayOffset);
 
+  // 只顯示週一至週五（i = 0..4），不顯示週六及週日
   const bar = $('datebar');
   bar.innerHTML = '';
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 5; i++) {
     const iso = addDays(startIso, i);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -293,7 +321,7 @@ function renderDatebar() {
     <div>📅 ${selectedDate}（${formatWeekday(selectedDate)}）iPad 借用總表</div>
     <div class="flex flex-wrap items-center gap-2">
       <span id="lastSyncBadge">🔄 每分鐘自動更新${lastSyncTimeText ? `（${lastSyncTimeText}）` : ''}</span>
-      <span>可預約範圍：${earliestOpen} 至 ${maxDate}</span>
+      <span>可預約範圍：${earliestOpen} 至 ${maxOpenDate}</span>
     </div>
   `;
 
@@ -302,8 +330,13 @@ function renderDatebar() {
 }
 
 async function selectDate(iso) {
-  selectedDate = iso;
-  $('dateInput').value = iso;
+  let targetIso = iso;
+  if (isWeekend(targetIso)) {
+    targetIso = nextWeekday(targetIso);
+    showStatus($('globalBookingAlert'), `ℹ️ 週六及週日不設借用，已自動跳至上課日 ${targetIso}。`, '');
+  }
+  selectedDate = targetIso;
+  $('dateInput').value = targetIso;
   multiSelectedKeys.clear();
   updateMultiUI();
   renderDatebar();

@@ -107,8 +107,10 @@ const SUPABASE_URL = 'https://malzsozlmawfohsqpbro.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_F1Gu0lKuyBAqpH-TM_owXg_UWZs4B2b';
 const REQ_TABLE = 'ipad_requests';
 const SLOTS_TABLE = 'ipad_slot_status';
+const SLOT_SELECT_COLS = 'id,requestKey,request_key,date,vehicle,period,time,status,location,applicant,quantity,remarks';
 const MAX_UNITS = 30;
-const AUTO_REFRESH_MS = 60 * 1000; // 每 1 分鐘自動刷新一次
+const AUTO_REFRESH_MS = 60 * 1000;      // 每 1 分鐘自動刷新一次
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 閒置 30 分鐘自動暫停刷新
 const VEHICLE_NAMES = { 1: '一號車', 2: '二號車', 3: '三號車', 4: '四號車' };
 
 // 常用教師代號下拉選單（不包含全名；亦允許老師自行輸入其他代號）
@@ -149,6 +151,8 @@ let adminSlots = [];
 let editingRequest = null;
 let lastSyncTimeText = '';
 let lastSyncTimestamp = 0;
+let lastActivityTimestamp = Date.now();
+let isIdlePaused = false;
 
 const $ = id => document.getElementById(id);
 
@@ -255,6 +259,13 @@ function escapeHtml(str) {
   }[s]));
 }
 
+function getSyncBadgeText() {
+  if (isIdlePaused) {
+    return '⏸️ 已閒置 30 分鐘，暫停自動更新（操作頁面即可恢復）';
+  }
+  return `🔄 每分鐘自動更新${lastSyncTimeText ? `（${lastSyncTimeText}）` : ''}`;
+}
+
 async function sbFetch(path, options = {}, useAdminToken = false) {
   const headers = {
     'apikey': SUPABASE_ANON_KEY,
@@ -320,7 +331,7 @@ function renderDatebar() {
   $('sheetHeading').innerHTML = `
     <div>📅 ${selectedDate}（${formatWeekday(selectedDate)}）iPad 借用總表</div>
     <div class="flex flex-wrap items-center gap-2">
-      <span id="lastSyncBadge">🔄 每分鐘自動更新${lastSyncTimeText ? `（${lastSyncTimeText}）` : ''}</span>
+      <span id="lastSyncBadge">${getSyncBadgeText()}</span>
       <span>可預約範圍：${earliestOpen} 至 ${maxOpenDate}</span>
     </div>
   `;
@@ -351,10 +362,15 @@ async function loadSlots(silent = false) {
     showStatus($('connectionStatus'), '正在載入可借用時段…');
   }
   try {
-    const raw = await sbFetch(`/rest/v1/${SLOTS_TABLE}?select=*&date=eq.${encodeURIComponent(selectedDate)}&limit=1000`);
-    const sorted = (Array.isArray(raw) ? raw : []).sort((a, b) =>
-      String(a.created || a.created_at || a.id || '').localeCompare(String(b.created || b.created_at || b.id || ''))
+    // 精簡欄位查詢並限制筆數（limit=200），大幅降低共用流量（Egress）與記憶體消耗
+    const raw = await sbFetch(
+      `/rest/v1/${SLOTS_TABLE}?select=${SLOT_SELECT_COLS}&date=eq.${encodeURIComponent(selectedDate)}&order=id.asc&limit=200`
     );
+    const sorted = (Array.isArray(raw) ? raw : []).sort((a, b) => {
+      const idA = Number(a.id), idB = Number(b.id);
+      if (!Number.isNaN(idA) && !Number.isNaN(idB)) return idA - idB;
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
 
     const active = [];
     for (const item of sorted) {
@@ -386,7 +402,7 @@ async function loadSlots(silent = false) {
     lastSyncTimeText = getHKNow().timeStr;
     lastSyncTimestamp = Date.now();
     const badge = $('lastSyncBadge');
-    if (badge) badge.textContent = `🔄 每分鐘自動更新（${lastSyncTimeText}）`;
+    if (badge) badge.textContent = getSyncBadgeText();
     $('connectionStatus').hidden = true;
     renderSchedule();
   } catch (err) {
@@ -777,8 +793,8 @@ async function loadAdminData(silent = false) {
   }
   try {
     const [reqs, slots] = await Promise.all([
-      sbFetch(`/rest/v1/${REQ_TABLE}?select=*&date=eq.${encodeURIComponent(selectedDate)}&limit=500`, {}, true),
-      sbFetch(`/rest/v1/${SLOTS_TABLE}?select=*&date=eq.${encodeURIComponent(selectedDate)}&limit=500`, {}, true)
+      sbFetch(`/rest/v1/${REQ_TABLE}?select=*&date=eq.${encodeURIComponent(selectedDate)}&order=id.asc&limit=200`, {}, true),
+      sbFetch(`/rest/v1/${SLOTS_TABLE}?select=${SLOT_SELECT_COLS}&date=eq.${encodeURIComponent(selectedDate)}&order=id.asc&limit=200`, {}, true)
     ]);
     adminRequests = Array.isArray(reqs) ? reqs : [];
     adminSlots = Array.isArray(slots) ? slots : [];
@@ -1030,9 +1046,33 @@ $('exportPdfBtn').onclick = () => {
   setTimeout(() => window.print(), 150);
 };
 
-// ===================== 每 1 分鐘自動刷新（避開彈窗填寫與背景分頁） =====================
+// ===================== 每 1 分鐘自動刷新 + 閒置 30 分鐘自動暫停 =====================
+function handleUserActivity() {
+  const now = Date.now();
+  if (!isIdlePaused && now - lastActivityTimestamp < 1000) return;
+  lastActivityTimestamp = now;
+  if (isIdlePaused) {
+    isIdlePaused = false;
+    const badge = $('lastSyncBadge');
+    if (badge) badge.textContent = '🔄 正在恢復同步…';
+    runSilentAutoRefresh();
+  }
+}
+
+['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+  window.addEventListener(evt, handleUserActivity, { passive: true });
+});
+
 async function runSilentAutoRefresh() {
   if (document.hidden) return;
+  if (Date.now() - lastActivityTimestamp >= IDLE_TIMEOUT_MS) {
+    if (!isIdlePaused) {
+      isIdlePaused = true;
+      const badge = $('lastSyncBadge');
+      if (badge) badge.textContent = getSyncBadgeText();
+    }
+    return;
+  }
   if (!$('slotBookingModal').hidden || !$('editModal').hidden || !$('adminSlotEditModal').hidden) return;
   if (multiSelectMode) return;
 
@@ -1045,7 +1085,7 @@ async function runSilentAutoRefresh() {
 setInterval(runSilentAutoRefresh, AUTO_REFRESH_MS);
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && Date.now() - lastSyncTimestamp >= AUTO_REFRESH_MS) {
+  if (!document.hidden && !isIdlePaused && Date.now() - lastSyncTimestamp >= AUTO_REFRESH_MS) {
     runSilentAutoRefresh();
   }
 });
